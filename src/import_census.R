@@ -12,6 +12,8 @@ purrr::walk(packages, library, character.only = TRUE)
 
 here::i_am("src/script.R")
 
+# Census comes from REDATAM microdata website (see https://redatam.org/es/microdatos)
+
 data <- read_redatam(here::here("data", "2017", "bd", "CPVPER2017D.dicX"))
 
 # Export only the whole census object
