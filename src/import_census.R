@@ -14,7 +14,7 @@ here::i_am("src/script.R")
 
 # Census comes from REDATAM microdata website (see https://redatam.org/es/microdatos)
 
-data <- read_redatam(here::here("data", "2017", "bd", "CPVPER2017D.dicX"))
+data <- read_redatam(here::here("data", "census-2017", "bd", "CPVPER2017D.dicX"))
 
 # Export only the whole census object
 # Flatten all the data into one dataset preserving
