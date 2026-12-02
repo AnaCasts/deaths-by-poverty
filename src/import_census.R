@@ -10,7 +10,7 @@ if ("redatam" %in% missing) {
 }
 purrr::walk(packages, library, character.only = TRUE)
 
-here::i_am("src/script.R")
+here::i_am("src/import_census.R")
 
 # Census comes from REDATAM microdata website (see https://redatam.org/es/microdatos)
 
