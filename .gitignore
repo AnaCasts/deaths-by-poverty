@@ -5,3 +5,7 @@ data/*
 _targets/
 docs/*
 logs/*.log
+!outputs/figs/.gitkeep
+!outputs/tabs/.gitkeep
+outputs/figs/*.{jpg,jpeg,png}
+outputs/tabs/*.csv
