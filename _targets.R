@@ -35,17 +35,16 @@ dir.create("data/parquet", showWarnings = FALSE)
 # Every target is a file, so microdata stays in data/ and is never copied to _targets/
 list(
   # Census 2017, one row per person
-  # Census 2017 is not part of the analysis for the moment. Can be skipped
-  #tar_target(
-  #  census_2017_bd,
-  #  list.files("data/census-2017/bd", full.names = TRUE),
-  #  format = "file"
-  #),
-  #tar_target(
-  #  census_2017,
-  #  import_census_2017(census_2017_bd, "data/parquet/census_2017.parquet"),
-  #  format = "file"
-  #),
+  tar_target(
+    census_2017_bd,
+    list.files("data/census-2017/bd", full.names = TRUE),
+    format = "file"
+  ),
+  tar_target(
+    census_2017,
+    import_census_2017(census_2017_bd, "data/parquet/census_2017.parquet"),
+    format = "file"
+  ),
 
   # Census 2025, population by district
   tar_target(byarea_xlsx, "data/census-2025/byarea.xlsX", format = "file"),
