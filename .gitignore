@@ -4,3 +4,4 @@ CLAUDE.md
 data/*
 _targets/
 docs/*
+logs/*.log
