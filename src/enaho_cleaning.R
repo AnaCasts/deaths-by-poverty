@@ -20,6 +20,9 @@ enaho_cleaning <- \(people_csv, dwelling_csv, sumaria_8g_csv, sumaria_12g_csv, o
     setnames(tab, gsub("$", "_", tolower(names(tab)), fixed = TRUE)) # same rename INEI uses in Stata
     ids <- intersect(names(id_width), names(tab))
     tab[, (ids) := map2(.SD, id_width[ids], \(x, width) sprintf("%0*d", width, as.integer(x))), .SDcols = ids]
+    # fread leaves decimals as text if they have a comma, such as "123,45"
+    commas <- names(tab)[map_lgl(tab, \(x) is.character(x) && any(grepl(",", x, fixed = TRUE)))]
+    tab[, (commas) := map(.SD, \(x) type.convert(x, dec = ",", as.is = TRUE)), .SDcols = commas]
     # Numeric in the dictionary, but fread returns text if the CSV pads them with zeros or blanks
     numbers <- intersect(c("dominio", "estrato", "mieperho", "factor07", "gashog2d", "inghog1d"), names(tab))
     tab[, (numbers) := imap(.SD, \(x, name) tryCatch(
