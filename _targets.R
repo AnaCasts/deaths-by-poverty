@@ -1,9 +1,9 @@
 library(targets)
 
 # Attached for every target (nanoparquet because data.table cannot write parquet)
-packages <- c("data.table", "nanoparquet")
+packages <- c("data.table", "nanoparquet", "purrr")
 # Needed by one function only, which calls them as package::function
-single_use <- c("haven", "polars", "readxl", "redatam")
+single_use <- c("haven", "polars", "readxl", "redatam", "survey")
 
 # Installing missing packages
 needed <- c(packages, single_use)
@@ -24,7 +24,10 @@ tar_source(c(
   "src/import_census_2025.R",
   "src/enaho_cleaning.R",
   "src/gini.R",
-  "src/gini_enaho.R"
+  "src/gini_enaho.R",
+  "src/clean_endes.R",
+  "src/process_endes.R",
+  "src/sensi_endes.R"
 ))
 
 dir.create("data/parquet", showWarnings = FALSE)
@@ -86,6 +89,42 @@ list(
   tar_target(
     gini_enaho_2025,
     gini_enaho(enaho_2025, deflator_dta, "data/parquet/gini_enaho_2025.parquet"),
+    format = "file"
+  ),
+
+  # ENDES 2025, one row per person aged 15 and over, plus its table of linkage checks
+  tar_target(csalud01_csv, "data/endes-2025/CSALUD01_2025.csv", format = "file"),
+  tar_target(rech0_csv, "data/endes-2025/RECH0_2025.csv", format = "file"),
+  tar_target(rech4_csv, "data/endes-2025/RECH4_2025.csv", format = "file"),
+  tar_target(rech23_csv, "data/endes-2025/RECH23_2025.csv", format = "file"),
+  tar_target(
+    endes_2025,
+    clean_endes(
+      csalud01_csv, rech0_csv, rech4_csv, rech23_csv,
+      "data/parquet/endes_2025.parquet", "outputs/tabs/endes_2025_linkage.csv"
+    ),
+    format = "file"
+  ),
+
+  # Step 6 outputs by insurer and poverty quintile of the district. The Step 3 lookup (ubigeo,
+  # quintil) is not built yet: "continue" lets the rest run, to be removed once the file exists
+  tar_target(
+    district_quintile,
+    "data/parquet/district_quintile.parquet",
+    format = "file",
+    error = "continue"
+  ),
+  tar_target(
+    endes_2025_outputs,
+    process_endes(endes_2025[1], district_quintile, "outputs/tabs/endes_2025.csv"),
+    format = "file",
+    error = "continue"
+  ),
+
+  # Sensitivity analysis: the same outputs by household wealth quintile
+  tar_target(
+    endes_2025_sensi,
+    sensi_endes(endes_2025[1], "outputs/tabs/endes_2025_sensi.csv"),
     format = "file"
   )
 )
