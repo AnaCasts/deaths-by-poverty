@@ -42,7 +42,7 @@ process_endes <- \(endes_file, quintile_file, out_file, by = "quintil") {
       fifelse(qs104 == 1, qs106 == 1, NA)),
     list("C02", "6g. Uncontrolled blood pressure (>= 140/90), among diagnosed and treated (QS104), proxy",
       fifelse(qs104 == 1, pa_alta, NA)),
-    list("C02", "6g. Mean BMI in kg/m2, people weighed in the health questionnaire (QS900, QS901), proxy", imc)
+    list("C02", "6g. Mean BMI in kg/m2, adults with a valid weight and height (QS900, QS901), proxy", imc)
   ))
 
   # The whole sample defines the design. Adults and every group below are domains of it
@@ -71,12 +71,19 @@ process_endes <- \(endes_file, quintile_file, out_file, by = "quintil") {
     )
     n <- length(rows)
     if (n < 10) return(list(n = NA)) # suppressed, as the request asks
-    cell <- update(design, y = y)[rows, ]
-    df <- survey::degf(cell)
-    if (df < 1 || uniqueN(y[rows]) == 1) { # no variance to estimate, so no CI
+    # The variance has one term per cluster with people in the cell, so the t quantile uses those
+    # clusters minus one. survey::degf(cell) also subtracts the strata: 0 to 2 df in small cells
+    df <- uniqueN(endes$hv001[rows]) - 1
+    if (df < 1 || uniqueN(y[rows]) == 1) { # one cluster or all the same: no variance to estimate
       return(list(n = n, estimate = weighted.mean(y[rows], endes$peso15_amas[rows])))
     }
-    fit <- if (is.logical(y)) survey::svyciprop(~y, cell, method = "xlogit") else survey::svymean(~y, cell)
+    cell <- update(design, y = y)[rows, ]
+    # svyciprop() takes df itself: confint() cannot change it afterwards
+    fit <- if (is.logical(y)) {
+      survey::svyciprop(~y, cell, method = "xlogit", df = df)
+    } else {
+      survey::svymean(~y, cell)
+    }
     ci <- confint(fit, df = df)
     list(n = n, estimate = coef(fit)[[1]], lo = ci[[1]], hi = ci[[2]])
   })
@@ -86,7 +93,8 @@ process_endes <- \(endes_file, quintile_file, out_file, by = "quintil") {
   results[, `:=`(
     param_id = map_chr(outputs, 1)[output],
     method = paste0(
-      map_chr(outputs, 2)[output], "; 95% CI with the survey design; ", definition[[by]]
+      map_chr(outputs, 2)[output], "; 95% CI with the survey design; pregnant women included; ",
+      definition[[by]]
     ),
     years = 2025
   )]
