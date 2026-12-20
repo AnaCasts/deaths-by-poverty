@@ -10,7 +10,7 @@ enaho_cleaning <- \(people_csv, dwelling_csv, sumaria_8g_csv, sumaria_12g_csv, o
     sumaria_12g = sumaria_12g_csv,
     dwelling = dwelling_csv
   )
-  tabs <- lapply(csv, \(file) {
+  tabs <- map(csv, \(file) {
     tab <- fread(
       file,
       encoding = "Latin-1",
