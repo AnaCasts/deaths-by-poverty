@@ -6,7 +6,8 @@ packages <- c("data.table", "nanoparquet")
 single_use <- c("haven", "polars", "readxl", "redatam")
 
 # Installing missing packages
-to_install <- Filter(\(p) system.file(package = p) == "", c(packages, single_use))
+needed <- c(packages, single_use)
+to_install <- needed[purrr::map_lgl(needed, \(p) system.file(package = p) == "")]
 if (length(to_install) > 0) {
   Sys.setenv(NOT_CRAN = "true") # lets polars fetch a prebuilt Rust library instead of compiling
   install.packages(
