@@ -21,6 +21,7 @@ tar_option_set(packages = packages)
 # Finished scripts only: each one defines a single function and runs nothing when sourced
 tar_source(c(
   "src/import_census_2017.R",
+  "src/poverty_cleaning.R",
   "src/clean_endes.R",
   "src/process_endes.R",
   "src/sensi_endes.R"
@@ -56,14 +57,18 @@ list(
     format = "file"
   ),
 
-  # Step 6 outputs by insurer and poverty quintile of the district. The Step 3 lookup (ubigeo,
-  # quintil) is not built yet: "continue" lets the rest run, to be removed once the file exists
+  # Step 3 lookup: poverty quintile of each district (1 = poorest), from INEI's 2018 poverty map
+  # weighted by census 2017 adults
+  tar_target(poverty_csv, "data/poverty-2018/poverty_map_2018.csv", format = "file"),
   tar_target(
     district_quintile,
-    "data/parquet/district_quintile.parquet",
-    format = "file",
-    error = "continue"
+    poverty_cleaning(poverty_csv, census_2017, "data/parquet/district_quintile.parquet"),
+    format = "file"
   ),
+
+  # Step 6 outputs by insurer and poverty quintile of the district. ENDES 2025 may hold districts
+  # created after the 2017 census, which have no quintile yet: "continue" lets the rest run if
+  # process_endes() stops on one
   tar_target(
     endes_2025_outputs,
     process_endes(endes_2025[1], district_quintile, "outputs/tabs/endes_2025.csv"),
