@@ -1,2 +1,2 @@
-# deaths-by-poverty
-Mortality rates of Peru by poverty quintile at the district level by year 2025.
+# Parameters for a distributional cost-effectivess of SGLT-2 inhibitors in CKD patients in peru
+Estimating parameters using multi-source data.
