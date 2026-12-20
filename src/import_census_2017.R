@@ -7,14 +7,14 @@
 import_census_2017 <- \(bd_files, out_file) {
   data <- redatam::read_redatam(grep("\\.dicX$", bd_files, value = TRUE))
 
-  lf <- list()
-  for (name in c("persona", "hogar", "vivienda", "distrito", "provinci", "departam")) {
+  tables <- c("persona", "hogar", "vivienda", "distrito", "provinci", "departam")
+  lf <- map(set_names(tables), \(name) {
     path <- file.path(tempdir(), paste0(name, ".parquet"))
     gc() # R does not see polars memory, so free the previous table by hand
     polars::as_polars_df(data[[name]])$write_parquet(path)
-    data[[name]] <- NULL
-    lf[[name]] <- polars::pl$scan_parquet(path)
-  }
+    data[[name]] <<- NULL # <<- frees the table itself, <- would only change a copy
+    polars::pl$scan_parquet(path)
+  })
 
   lf$persona$
     join(lf$hogar, on = "hogar_ref_id", how = "left")$

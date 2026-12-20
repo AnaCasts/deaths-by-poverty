@@ -18,9 +18,14 @@ enaho_cleaning <- \(people_csv, dwelling_csv, sumaria_8g_csv, sumaria_12g_csv, o
       integer64 = "character" # p201p has 17 digits, too many for a double
     )
     setnames(tab, gsub("$", "_", tolower(names(tab)), fixed = TRUE)) # same rename INEI uses in Stata
-    for (id in intersect(names(id_width), names(tab))) {
-      set(tab, j = id, value = sprintf("%0*d", id_width[[id]], as.integer(tab[[id]])))
-    }
+    ids <- intersect(names(id_width), names(tab))
+    tab[, (ids) := map2(.SD, id_width[ids], \(x, width) sprintf("%0*d", width, as.integer(x))), .SDcols = ids]
+    # Numeric in the dictionary, but fread returns text if the CSV pads them with zeros or blanks
+    numbers <- intersect(c("dominio", "estrato", "mieperho", "factor07", "gashog2d", "inghog1d"), names(tab))
+    tab[, (numbers) := imap(.SD, \(x, name) tryCatch(
+      as.numeric(x),
+      warning = \(w) stop(name, " has text that is not a number") # instead of a silent NA
+    )), .SDcols = numbers]
     tab
   })
 
@@ -32,12 +37,11 @@ enaho_cleaning <- \(people_csv, dwelling_csv, sumaria_8g_csv, sumaria_12g_csv, o
   stopifnot(nrow(tabs$sumaria_8g[!tabs$people, on = household]) == 0)
 
   # One row per person. Each household table adds only the columns not joined yet
-  enaho <- tabs$people
-  for (hh in tabs[c("sumaria_8g", "sumaria_12g", "dwelling")]) {
+  enaho <- reduce(tabs[c("sumaria_8g", "sumaria_12g", "dwelling")], .init = tabs$people, \(joined, hh) {
     stopifnot(!anyDuplicated(hh, by = household))
-    new <- c(household, setdiff(names(hh), names(enaho)))
-    enaho <- merge(enaho, hh[, ..new], by = household, all.x = TRUE)
-  }
+    new <- c(household, setdiff(names(hh), names(joined)))
+    merge(joined, hh[, ..new], by = household, all.x = TRUE)
+  })
 
   write_parquet(enaho, out_file)
   out_file
