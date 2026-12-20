@@ -32,17 +32,17 @@ process_endes <- \(endes_file, quintile_file, out_file, by = "quintil") {
       provider == "private"),
     list("S04", "6d. Last glucose test elsewhere or unknown, among tested (QS108)",
       provider == "other"),
-    list("T03", "6e. Received or bought diabetes medicines in the last 12 months, among diagnosed (QS111)",
+    list("T03", "6e. Received or bought diabetes medicines in the last 12 months, among diagnosed (QS111), proxy",
       fifelse(qs109 == 1, qs111 == 1, NA)),
-    list("T03", "6e. Received or bought blood pressure medicines in the last 12 months, among diagnosed (QS104)",
+    list("T03", "6e. Received or bought blood pressure medicines in the last 12 months, among diagnosed (QS104), proxy",
       fifelse(qs102 == 1, qs104 == 1, NA)),
-    list("T04", "6f. Took diabetes medicines as prescribed, among treated (QS113)",
+    list("T04", "6f. Took diabetes medicines as prescribed, among treated (QS113), proxy",
       fifelse(qs111 == 1, qs113 == 1, NA)),
-    list("T04", "6f. Took blood pressure medicines as prescribed, among treated (QS106)",
+    list("T04", "6f. Took blood pressure medicines as prescribed, among treated (QS106), proxy",
       fifelse(qs104 == 1, qs106 == 1, NA)),
-    list("C02", "6g. Uncontrolled blood pressure (>= 140/90), among diagnosed and treated (QS104)",
+    list("C02", "6g. Uncontrolled blood pressure (>= 140/90), among diagnosed and treated (QS104), proxy",
       fifelse(qs104 == 1, pa_alta, NA)),
-    list("C02", "6g. Mean BMI in kg/m2, people weighed in the health questionnaire (QS900, QS901)", imc)
+    list("C02", "6g. Mean BMI in kg/m2, people weighed in the health questionnaire (QS900, QS901), proxy", imc)
   ))
 
   # The whole sample defines the design. Adults and every group below are domains of it
