@@ -3,7 +3,7 @@ library(targets)
 # Attached for every target (nanoparquet because data.table cannot write parquet)
 packages <- c("data.table", "nanoparquet", "purrr")
 # Needed by one function only, which calls them as package::function
-single_use <- c("haven", "polars", "readxl", "redatam", "survey")
+single_use <- c("haven", "polars", "readxl", "redatam", "survey", "survival")
 
 # Installing missing packages
 needed <- c(packages, single_use)
@@ -24,7 +24,11 @@ tar_source(c(
   "src/poverty_cleaning.R",
   "src/clean_endes.R",
   "src/process_endes.R",
-  "src/sensi_endes.R"
+  "src/sensi_endes.R",
+  "src/rate.R",
+  "src/clean_fissal_services.R",
+  "src/fissal_facilities.R",
+  "src/process_fissal.R"
 ))
 
 dir.create("data/parquet", showWarnings = FALSE)
@@ -80,6 +84,34 @@ list(
   tar_target(
     endes_2025_sensi,
     sensi_endes(endes_2025[1], "outputs/tabs/endes_2025_sensi.csv"),
+    format = "file"
+  ),
+
+  # Step 5: FISSAL services for end-stage CKD (SIS). 2022 is the most complete year on hand: the
+  # file named 2026 holds attentions from 2018 and 2019, whatever its metadata say
+  tar_target(fissal_irc_2022_csv, "data/fissal-2025/atenciones-irc-2022.csv", format = "file"),
+  tar_target(
+    fissal_services,
+    clean_fissal_services(
+      fissal_irc_2022_csv, "data/parquet/fissal_services.parquet",
+      "outputs/tabs/fissal_services_checks.csv"
+    ),
+    format = "file"
+  ),
+  tar_target(
+    fissal_ipress,
+    fissal_facilities(
+      fissal_services[1], district_quintile, "data/parquet/fissal_facilities.parquet",
+      "outputs/tabs/fissal_facilities_checks.csv"
+    ),
+    format = "file"
+  ),
+  tar_target(
+    fissal_outputs,
+    process_fissal(
+      fissal_services[1], fissal_ipress[1], "outputs/tabs/fissal_2022.csv",
+      "outputs/tabs/fissal_2022_department.csv", year = 2022
+    ),
     format = "file"
   )
 )
