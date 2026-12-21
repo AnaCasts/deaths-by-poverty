@@ -32,9 +32,7 @@ poverty_cleaning <- \(poverty_csv, census_file, out_file) {
   # Adults add up from the poorest district, which goes whole to the quintile holding its middle
   # adult. So a quintile can miss 20% of adults by at most the largest district
   setorder(map, ubicacion)
-  map[, quintil := findInterval(
-    (cumsum(adultos_2017) - adultos_2017 / 2) / sum(adultos_2017), c(0.2, 0.4, 0.6, 0.8)
-  ) + 1L]
+  map[, quintil := cut_quintile(adultos_2017)]
   shares <- map[, sum(adultos_2017), keyby = quintil]$V1 / sum(map$adultos_2017)
   stopifnot(length(shares) == 5, abs(shares - 0.2) <= max(map$adultos_2017) / sum(map$adultos_2017))
 

@@ -3,8 +3,12 @@
 # Step 5 of the analysis request: FISSAL services for chronic kidney disease (SIS), one row per
 # service. Checks 2 and 3 of the request go to `checks_file`, written before the stops to help
 # explain them. The dictionary is wrong about PERIODO: the 2022 file writes the year and the month
-# without a leading zero (20221 to 202212), not aaaammdd
-clean_fissal_services <- \(csv_files, out_file, checks_file) {
+# without a leading zero (20221 to 202212), not aaaammdd, and the 2025 file only the year. The 2025
+# file of public hospitals writes dates with a time, SEXO as Femenino or NULL (a man: each patient has
+# one value and the file never writes Masculino), and ages of 124 and 125, which become missing. With
+# `tarifa_sesion`, a row whose amount is an exact multiple of the haemodialysis session's tariff counts
+# that many sessions; without it (clinic files), every row is one session
+clean_fissal_services <- \(csv_files, out_file, checks_file, tarifa_sesion = NULL) {
   columns <- c(
     "documento_anonimizado", "periodo", "renaes", "ipress", "region", "departamento", "provincia",
     "distrito", "ubigeo", "codigo_diagnostico", "diagnosticos", "grupo_diagnosticos",
@@ -22,7 +26,7 @@ clean_fissal_services <- \(csv_files, out_file, checks_file) {
   }))
 
   # The 2022 file writes dates as yyyymmdd, the file named 2026 as yyyy-mm-dd
-  as_date <- \(x) as.Date(gsub("-", "", x), "%Y%m%d")
+  as_date <- \(x) as.Date(gsub("-", "", substr(x, 1, 10)), "%Y%m%d")
   tab[, `:=`(fecha = as_date(fecha_atencion), corte = as_date(fecha_corte))]
   tab[, monto := suppressWarnings(as.numeric(sub("^(-?[0-9]+),([0-9]{1,2})$", "\\1.\\2", monto_bruto)))]
   tab[, anios := fifelse(edad %like% "^[0-9]{1,3}$", suppressWarnings(as.integer(edad)), NA_integer_)]
@@ -30,6 +34,8 @@ clean_fissal_services <- \(csv_files, out_file, checks_file) {
   tab[periodo %like% "^20[0-9]{2}(0?[1-9]|1[0-2])$",
       mes := sprintf("%s%02d", substr(periodo, 1, 4), as.integer(substring(periodo, 5)))]
 
+  tab[, sexo := toupper(trimws(sexo))]
+  null_is_male <- tab[, .(male = "FEMENINO" %chin% sexo & !"MASCULINO" %chin% sexo), by = archivo][male == TRUE, archivo]
   labels <- c("grupo_cobertura", "servicio", "grupo_diagnosticos", "tipo_seguro", "sexo")
   label_rows <- map(labels, \(col) {
     x <- fifelse(is.na(tab[[col]]) | trimws(tab[[col]]) == "", "(empty)", trimws(tab[[col]]))
@@ -50,6 +56,8 @@ clean_fissal_services <- \(csv_files, out_file, checks_file) {
            trimws(tab$codigo_diagnostico) %like% "^(N18|N19|I12|I13|E1[0-4]\\.?2)"),
       rate("EDAD from 0 to 120", between(tab$anios, 0, 120)),
       rate("Adults, EDAD 18 and over", tab$anios >= 18),
+      rate("EDAD over 120, set to missing", tab$anios > 120),
+      rate("SEXO NULL read as MASCULINO (the file writes FEMENINO and never MASCULINO)", tab$sexo == "NULL" & tab$archivo %chin% null_is_male),
       rate("MONTO_BRUTO with a decimal comma", tab$monto_bruto %like% "^-?[0-9]+,[0-9]{1,2}$"),
       rate("MONTO_BRUTO below 0", tab$monto < 0),
       rate("MONTO_BRUTO equal to 0", tab$monto == 0),
@@ -60,8 +68,9 @@ clean_fissal_services <- \(csv_files, out_file, checks_file) {
     list(rate(paste("FECHA_CORTE is", latest), tab$corte == latest))
   )), checks_file)
 
+  tab[sexo == "NULL" & archivo %chin% null_is_male, sexo := "MASCULINO"]
   sexes <- c(MASCULINO = "M", FEMENINO = "F", M = "M", F = "F")
-  other_sexes <- setdiff(unique(trimws(tab$sexo)), names(sexes))
+  other_sexes <- setdiff(unique(tab$sexo), names(sexes))
   if (anyNA(tab$fecha)) {
     stop(sum(is.na(tab$fecha)), " values of FECHA_ATENCION are not dates (yyyymmdd or yyyy-mm-dd)")
   }
@@ -71,6 +80,11 @@ clean_fissal_services <- \(csv_files, out_file, checks_file) {
     stop("SEXO has labels other than MASCULINO, FEMENINO, M or F: ", toString(other_sexes))
   }
 
+  tab[anios > 120, anios := NA]
+  sessions <- if (is.null(tarifa_sesion)) rep(1L, nrow(tab)) else {
+    k <- round(tab$monto / tarifa_sesion)
+    fifelse(k >= 1 & abs(tab$monto / tarifa_sesion - k) < 2e-5, as.integer(k), 0L)
+  }
   ubigeo <- trimws(tab$ubigeo)
   write_parquet(tab[, .(
     documento_anonimizado = trimws(documento_anonimizado),
@@ -80,10 +94,11 @@ clean_fissal_services <- \(csv_files, out_file, checks_file) {
     distrito = trimws(distrito),
     codigo_diagnostico = trimws(codigo_diagnostico),
     grupo_diagnosticos, grupo_cobertura, servicio, tipo_seguro,
-    sexo = unname(sexes[trimws(sexo)]),
+    sexo = unname(sexes[sexo]),
     edad = anios,
     fecha_atencion = fecha,
     monto_bruto = monto,
+    sesiones = sessions,
     fecha_corte = corte,
     archivo
   )], out_file)
