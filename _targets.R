@@ -28,7 +28,9 @@ tar_source(c(
   "src/rate.R",
   "src/clean_fissal_services.R",
   "src/fissal_facilities.R",
-  "src/process_fissal.R"
+  "src/process_fissal.R",
+  "src/death_cleaning.R",
+  "src/death_process.R"
 ))
 
 dir.create("data/parquet", showWarnings = FALSE)
@@ -67,6 +69,24 @@ list(
   tar_target(
     district_quintile,
     poverty_cleaning(poverty_csv, census_2017, "data/parquet/district_quintile.parquet"),
+    format = "file"
+  ),
+
+  # Step 7 deaths: MINSA's SINADEF open-data file, dictionary in
+  # .claude/sinadef-dictionary/DICCIONARIO DATOS ABIERTOS.pdf. A newer download with the same name
+  # reruns everything, and death_cleaning() stops if a past year changed
+  tar_target(sinadef_csv, "data/sinadef-2025/SINADEF_DATOS_ABIERTOS.csv", format = "file"),
+  tar_target(
+    sinadef,
+    death_cleaning(
+      sinadef_csv, "data/parquet/sinadef_2023_2025.parquet", "outputs/tabs/sinadef_checks.csv"
+    ),
+    format = "file"
+  ),
+  # Output 7e: CKD deaths on any cause line by year, insurance, sex and age group (counts only)
+  tar_target(
+    erc_deaths,
+    death_process(sinadef[1], "outputs/tabs/sinadef_erc_2023_2025.csv"),
     format = "file"
   ),
 
