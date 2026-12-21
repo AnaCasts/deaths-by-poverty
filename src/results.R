@@ -158,9 +158,8 @@ results <- \(index_xlsx, csv_files, out_csv, out_pdf) {
   tex <- c(
     "\\documentclass[9pt]{extarticle}", "\\usepackage[a4paper,landscape,margin=1cm]{geometry}",
     sprintf("\\usepackage{%s}", packages), "\\setlength{\\tabcolsep}{3pt}", "\\begin{document}",
-    "\\section*{Statistician outputs: poverty map, census, SINADEF and FISSAL}",
+    "\\section*{Inputs for a distributional cost-effectiveness analysis of CKD screening and SGLT2 inhibitors in Peru.}",
     paste(
-      "Inputs of the distributional cost-effectiveness analysis of CKD screening and SGLT2 inhibitors in Peru.",
       "Quintile: poverty quintile of the district (INEI's 2018 map), Q1 the poorest.",
       "Cells: estimate (95\\% interval). <10: fewer than 10 people, suppressed. A dash: no number.",
       sprintf("Built %s.", format(Sys.Date()))
